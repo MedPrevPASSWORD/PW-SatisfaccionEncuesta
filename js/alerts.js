@@ -21,9 +21,12 @@ function showSuccessAlert() {
 }
 
 function showFailedAlert(mensaje) {
+    document.getElementById('failed-alert-box')?.remove();
+
     // Crear el elemento de alerta
     const alertBox = document.createElement('div');
     alertBox.id = 'failed-alert-box';
+    alertBox.setAttribute('role', 'alert');
     
     // Estilos principales del contenedor
     alertBox.style.cssText = `
@@ -43,7 +46,9 @@ function showFailedAlert(mensaje) {
         display: flex;
         align-items: center;
         gap: 12px;
-        min-width: 300px;
+        box-sizing: border-box;
+        width: min(500px, calc(100vw - 32px));
+        min-width: 0;
         max-width: 500px;
         border: 1px solid rgba(255, 255, 255, 0.1);
         backdrop-filter: blur(10px);
@@ -52,7 +57,7 @@ function showFailedAlert(mensaje) {
 
     // Crear icono de error
     const icon = document.createElement('span');
-    icon.innerHTML = '⚠️';
+    icon.textContent = '!';
     icon.style.cssText = `
         font-size: 18px;
         flex-shrink: 0;
@@ -69,6 +74,8 @@ function showFailedAlert(mensaje) {
     // Crear botón de cerrar
     const closeBtn = document.createElement('button');
     closeBtn.innerHTML = '×';
+    closeBtn.setAttribute('type', 'button');
+    closeBtn.setAttribute('aria-label', 'Cerrar mensaje');
     closeBtn.style.cssText = `
         background: none;
         border: none;
@@ -129,12 +136,10 @@ function showFailedAlert(mensaje) {
 
     // Función para remover la alerta
     const removeAlert = () => {
-        if (document.getElementById('failed-alert-box')) {
+        if (alertBox.isConnected) {
             alertBox.style.animation = 'fadeOut 0.2s ease-in';
             setTimeout(() => {
-                if (alertBox.parentNode) {
-                    document.body.removeChild(alertBox);
-                }
+                alertBox.remove();
             }, 200);
         }
     };

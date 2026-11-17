@@ -55,13 +55,18 @@ Las respuestas se registran en una base de datos centralizada y pueden ser consu
 - Campo: p4-recomendacion
 
 ### Pregunta 5
-**¿Te gustaría contar con un entrenador personalizado que te acompañe en el gimnasio y te oriente sobre la correcta ejecución de los ejercicios y tu rutina de entrenamiento, de manera gratuita?**
+**¿Te gustaría recibir orientación gratuita de un entrenador en el gimnasio?**
 - Opciones: Sí (1), No (0)
 - Campo: p5-entrenador
 
 ### Pregunta 6
+**¿Te gustaría tener una plataforma digital para consultar tu rutina y progreso físico?**
+- Opciones: Sí (1), No (0)
+- Campo: p6-plataforma
+
+### Pregunta 7
 **Comentario o sugerencia**
-- Campo: p6-comentarios
+- Campo: comentarios
 
 
 ## Flujo General del Sistema
@@ -74,6 +79,7 @@ Las respuestas se registran en una base de datos centralizada y pueden ser consu
     - Puntualidad
     - Recomendación
     - Entrenador personalizado
+    - Plataforma digital
     - Comentarios opcionales
 4. El frontend envía las respuestas mediante una petición fetch() a send_response.php
 5. Los datos se guardan en la base de datos
@@ -159,7 +165,7 @@ https://github.com/MedPrevPASSWORD/PW-SatisfaccionEncuesta
 
 ![Importar SQL](images/documentacion/instalacion-4.png)
 
-3. Configurar las credenciales de la base de datos en `php/conn.php`
+3. Configure `DB_HOST`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` as environment variables for Apache/PHP. Local development defaults to XAMPP's `root` user with an empty password; production does not use those defaults.
 
 ![configurar credenciales](images/documentacion/instalacion-2.png)
 
@@ -175,22 +181,7 @@ https://github.com/MedPrevPASSWORD/PW-SatisfaccionEncuesta
 
 El sistema puede ser desplegado en cualquier servidor web que soporte PHP y MySQL. Para este proyecto, se recomienda utilizar el **servidor SARA** de la Facultad de Medicina.
 
-#### Características del Servidor SARA
-- **Sistema Operativo:** Linux - Ubuntu server 20.04 LTS
-- **Servidor Web:** Apache
-- **Base de Datos:** MySQL (preinstalado y configurado)
-- **Estado:** Listo para producción
-- **Acceso Remoto:** A través de Bitvise SSH Client
-- **Ubicación Física:** Facultad de Medicina, Medicina Preventiva, modulo password, sala de contacto.
-- **Ip de acceso:** 192.168.1.67
-
-#### Credenciales de Acceso
-
-| Servicio | Usuario | Contraseña |
-|----------|---------|------------|
-| phpMyAdmin (root) | `user001` | `#@ct1tuD#` |
-
-> **📋 Nota:** Para detalles específicos sobre configuración y administración del servidor SARA, consultar la documentación interna del Ing. Carlos Ramírez.
+Use the institution's approved Apache and MySQL hosts. Do not store server addresses, account names, passwords, or tokens in this repository. Credentials previously included in this document must be rotated because they were committed to source control.
 
 
 ### Pasos para Despliegue en Producción
@@ -205,13 +196,15 @@ El sistema puede ser desplegado en cualquier servidor web que soporte PHP y MySQ
 
 ![Subir archivos al servidor](images/documentacion/despliegue-3.png)
 
-3. Configurar las credenciales de la base de datos en `php/conn.php` acorde al entorno de producción
+3. Configure `APP_ENV=production`, `DB_HOST`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` in the Apache/PHP environment, outside the repository. Use a dedicated database account with only the required table privileges. Configure a random `ADMIN_API_TOKEN` (at least 32 random bytes) and serve the site over HTTPS.
+
+If Apache runs PHP through CGI/FastCGI and does not forward the `Authorization` header, enable `CGIPassAuth On` for this site or configure the equivalent header forwarding in the virtual host. Keep `.htaccess` overrides enabled for the `php/` and `logs/` access rules, or apply equivalent rules in the virtual host.
 
 ![Configurar credenciales](images/documentacion/despliegue-4.png)
 
-4. Importar el archivo SQL `SQL/pw_encuesta_de_satisfaccion.sql` en la base de datos MySQL del servidor de producción (exactamente igual que el paso 2 de instalación local)
+4. For a new empty database, import `SQL/pw_encuesta_de_satisfaccion.sql`. For an existing installation, take and verify a backup, select the existing database, then run `SQL/alter_add_p5_entrenador.sql`. Never import the fresh-install dump over an existing production database.
 
-5. Probar el formulario en producción y verificar que las respuestas se guarden correctamente
+5. Test a submission and the protected admin dashboard; verify the new columns and timestamp in the database.
 
 ![Pagina en servidor ](images/documentacion/despliegue-5.png)
 
@@ -245,8 +238,9 @@ El sistema puede ser desplegado en cualquier servidor web que soporte PHP y MySQ
 | p3_puntualidad | TINYINT | 1=Sí, 0=No |
 | p4_recomendacion | TINYINT | 1=Sí, 0=No |
 | p5_entrenador | TINYINT | 1=Sí, 0=No |
+| p6_plataforma | TINYINT | 1=Sí, 0=No |
 | comentarios | TEXT | Opcional |
-| fecha | TIMESTAMP | Se genera automáticamente |
+| fecha | DATETIME | Nullable for legacy rows; recorded for new submissions |
 
 ![Base de datos](images/documentacion/bd-1.png)
 
@@ -264,6 +258,7 @@ El sistema puede ser desplegado en cualquier servidor web que soporte PHP y MySQ
   "puntualidad": 1,
   "recomendacion": 1,
   "entrenador": 1,
+  "plataforma": 1,
   "comentarios": "Muy buena atención"
 }
 ```
@@ -279,7 +274,7 @@ El sistema puede ser desplegado en cualquier servidor web que soporte PHP y MySQ
 **Acciones principales:**
 - Recibe JSON desde fetch
 - Valida datos requeridos
-- Previene inyecciones SQL usando real_escape_string
+- Validates the exact allowed payload and uses a prepared statement
 - Inserta en MySQL
 - Devuelve respuesta JSON al frontend
 
@@ -295,7 +290,7 @@ El sistema puede ser desplegado en cualquier servidor web que soporte PHP y MySQ
 
 **Ejemplo:**
 ```
-get_responses.php?area=fisica&experiencia=normal // Aún no se implementa el experiencia por el volumen de datos, pero el codigo está listo para ello. Solo es añadir la logica necesaria en el html y js.
+get_responses.php?area=fisica&experiencia=normal
 ```
 
 **Salida:**
@@ -311,8 +306,25 @@ get_responses.php?area=fisica&experiencia=normal // Aún no se implementa el exp
 **Características:**
 - Construcción de filtros dinámicos
 - Prepared Statements
-- Ordenado por fecha DESC
+- Ordenado por `fecha` y luego `id` descendentes
+- Requiere `Authorization: Bearer <ADMIN_API_TOKEN>` in production
 - Retorno en formato JSON
+
+### Migraciones de base de datos
+
+`SQL/alter_add_p5_entrenador.sql` requires the target database to be selected and the existing table to be present. It conditionally adds the trainer, platform, and `fecha` columns plus the timestamp index, and can be run again safely. Existing records are preserved; their `fecha` remains `NULL` because the old database did not record submission times. New submissions receive a timestamp from the application insert.
+
+Fresh installations should import only `SQL/pw_encuesta_de_satisfaccion.sql`. Do not run that schema dump against a database containing production data.
+
+For an existing production database, take a verified backup first, then run:
+
+```sh
+mysqldump --single-transaction --user="$DB_USER" --password "$DB_NAME" > survey-before-upgrade.sql
+mysql --user="$DB_USER" --password "$DB_NAME" < SQL/alter_add_p5_entrenador.sql
+mysql --user="$DB_USER" --password "$DB_NAME" -e "SHOW COLUMNS FROM pw_encuesta_de_satisfaccion; SHOW INDEX FROM pw_encuesta_de_satisfaccion;"
+```
+
+For a fresh database, import `SQL/pw_encuesta_de_satisfaccion.sql` instead of running the migration. Generate the admin token with `openssl rand -hex 32` and store it only in the server environment.
 
 ## Lógica Frontend
 

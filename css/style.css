@@ -150,7 +150,21 @@ input[type="radio"]:checked + svg {
 }
 
 .hidden {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.hidden:focus-visible + img,
+.hidden:focus-visible + svg {
+  outline: 3px solid #205b5a;
+  outline-offset: 3px;
 }
 
 

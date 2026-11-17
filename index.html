@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
     <meta charset="UTF-8">
@@ -43,7 +43,7 @@
                     <h2 class="question-title">¿En qué área recibiste la atención?</h2>
                     <div class="button-form">
                         <label class="img-button" id="nutricion-icon">
-                            <input type="radio" name="p1-area_atencion" value="nutricion" class="hidden">
+                            <input type="radio" name="p1-area_atencion" value="nutricion" class="hidden" required>
                             <img src="images/Nutricion-min.webp" alt="Área de Nutrición">
                              <span style="display: none;" id="Nutricion">Nutricion</span>
                         </label>
@@ -67,7 +67,7 @@
                     <div class="button-form">
                         <!-- Opción 1 -->
                         <label class="img-button" id="satisfecho-icon">
-                            <input type="radio" name="p2-experiencia" value="satisfecho" class="hidden">
+                            <input type="radio" name="p2-experiencia" value="satisfecho" class="hidden" required>
                             <svg class="icon" version="1.0" xmlns="http://www.w3.org/2000/svg" width="512.000000pt"
                                 height="512.000000pt" viewBox="0 0 512.000000 512.000000"
                                 preserveAspectRatio="xMidYMid meet">
@@ -174,7 +174,7 @@
                 </article>
 
                 <article>
-                    <h2 class="question-title">¿Te gustaría contar con un entrenador personalizado que te acompañe en el gimnasio y te oriente sobre la correcta ejecución de los ejercicios y tu rutina de entrenamiento, de manera gratuita?</h2>
+                    <h2 class="question-title">¿Te gustaría recibir orientación gratuita de un entrenador en el gimnasio?</h2>
                     <div class="radio-form">
                         <div class="radio-option">
                             <input type="radio" name="p5-entrenador" value="1" class="none" id="entrenador-si" required>
@@ -187,9 +187,24 @@
                     </div>
                 </article>
 
+                                <article>
+                    <h2 class="question-title">¿Te gustaría tener una plataforma digital para consultar tu rutina y progreso físico?</h2>
+                    <div class="radio-form">
+                        <div class="radio-option">
+                            <input type="radio" name="p6-plataforma" value="1" class="none" id="plataforma-si" required>
+                            <label for="plataforma-si">Sí</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" name="p6-plataforma" value="0" class="none" id="plataforma-no">
+                            <label for="plataforma-no">No</label>
+                        </div>
+                    </div>
+                </article>
+
+
                 <article>
                     <h2 class="question-title">¿Algún comentario o sugerencia?</h2>
-                    <textarea name="p6-comentarios" id="comentario" cols="30" rows="3"
+                    <textarea name="p7-comentarios" id="comentario" cols="30" rows="3"
                         placeholder="Escribe tu comentario aquí..."></textarea>
                 </article>
                 

@@ -1,108 +1,134 @@
 <?php
-require 'conn.php';
-include 'logs.php';
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+header('Content-Type: application/json; charset=utf-8');
 
-log_insert("Prueba directa", ["test" => 123]);
+require_once __DIR__ . '/logs.php';
 
-// Función para enviar respuesta JSON
-function sendResponse($success, $message)
+function sendResponse($success, $message, $statusCode)
 {
-    header('Content-Type: application/json');
-    echo json_encode(["success" => $success, "message" => $message]);
+    http_response_code($statusCode);
+    echo json_encode(
+        ['success' => $success, 'message' => $message],
+        JSON_UNESCAPED_UNICODE
+    );
     exit;
 }
 
-// Verificar método HTTP
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    sendResponse(false, "Método no permitido");
+function normalizeYesNo($value)
+{
+    if ($value === 1 || $value === '1') {
+        return 1;
+    }
+    if ($value === 0 || $value === '0') {
+        return 0;
+    }
+    return null;
 }
 
-// Obtener los datos enviados desde el frontend
-$input = file_get_contents("php://input");
-if (empty($input)) {
-    sendResponse(false, "No se recibieron datos");
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    sendResponse(false, 'Método no permitido.', 405);
+}
+
+$contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
+if ($contentType !== 'application/json') {
+    sendResponse(false, 'El contenido debe enviarse como JSON.', 415);
+}
+
+$input = file_get_contents('php://input');
+if ($input === false || $input === '') {
+    sendResponse(false, 'No se recibieron datos.', 400);
+}
+if (strlen($input) > 16384) {
+    sendResponse(false, 'La solicitud excede el tamaño permitido.', 413);
 }
 
 $data = json_decode($input, true);
-if (json_last_error() !== JSON_ERROR_NONE) {
-    sendResponse(false, "Formato de datos inválido");
+if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
+    sendResponse(false, 'Formato de datos inválido.', 400);
 }
 
-// Validar campos obligatorios
-$requiredFields = ['area_atencion', 'experiencia', 'puntualidad', 'recomendacion', 'entrenador']; // Estos datos se envían de main js en un  body: JSON.stringify(datos)
+$requiredFields = [
+    'area_atencion',
+    'experiencia',
+    'puntualidad',
+    'recomendacion',
+    'entrenador',
+    'plataforma'
+];
+$allowedFields = array_merge($requiredFields, ['comentarios']);
+$unexpectedFields = array_diff(array_keys($data), $allowedFields);
+if ($unexpectedFields) {
+    sendResponse(false, 'La solicitud contiene campos no permitidos.', 400);
+}
+
 foreach ($requiredFields as $field) {
-
-    // 1. Verifica que exista
-    if (!isset($data[$field])) {
-        sendResponse(false, "Faltan datos obligatorios: $field");
-    }
-
-    // 2. Verifica que no sea cadena vacía (pero permite "0")
-    if (trim((string)$data[$field]) === '') {
-        sendResponse(false, "El campo '$field' no puede estar vacío");
+    if (!array_key_exists($field, $data)) {
+        sendResponse(false, 'Faltan respuestas obligatorias.', 400);
     }
 }
 
-// Validación de valores permitidos
 $validAreas = ['nutricion', 'medicina', 'fisica'];
-$validExperiencias = ['satisfecho', 'normal', 'insatisfecho'];
-$validPuntualidad = ['1', '0'];
-$validRecomendacion = ['1', '0'];
-$validEntrenador = ['1', '0'];
-
-if (!in_array($data['area_atencion'], $validAreas)) {
-    sendResponse(false, "Área de atención inválida");
+$validExperiences = ['satisfecho', 'normal', 'insatisfecho'];
+if (!is_string($data['area_atencion']) || !in_array($data['area_atencion'], $validAreas, true)) {
+    sendResponse(false, 'Área de atención inválida.', 400);
 }
-if (!in_array($data['experiencia'], $validExperiencias)) {
-    sendResponse(false, "Experiencia inválida");
-}
-if (!in_array($data['puntualidad'], $validPuntualidad)) {
-    sendResponse(false, "Puntualidad inválida");
-}
-if (!in_array($data['recomendacion'], $validRecomendacion)) {
-    sendResponse(false, "Recomendación inválida");
-}
-if (!in_array($data['entrenador'], $validEntrenador)) {
-    sendResponse(false, "Respuesta de entrenador inválida");
+if (!is_string($data['experiencia']) || !in_array($data['experiencia'], $validExperiences, true)) {
+    sendResponse(false, 'Experiencia inválida.', 400);
 }
 
-// Sanitizar comentarios
-$comentarios = isset($data['comentarios']) ? substr(trim($data['comentarios']), 0, 500) : "";
-
-// Preparar la consulta segura
-$stmt = $conn->prepare(
-    "INSERT INTO pw_encuesta_de_satisfaccion 
-    (p1_area_atencion, p2_experiencia, p3_puntualidad, p4_recomendacion, p5_entrenador, comentarios)
-    VALUES (?, ?, ?, ?, ?, ?)"
-);
-
-if (!$stmt) {
-    log_error("Error al preparar consulta: " . $conn->error);
-    sendResponse(false, "Error interno del servidor");
+$puntualidad = normalizeYesNo($data['puntualidad']);
+$recomendacion = normalizeYesNo($data['recomendacion']);
+$entrenador = normalizeYesNo($data['entrenador']);
+$plataforma = normalizeYesNo($data['plataforma']);
+if ($puntualidad === null || $recomendacion === null || $entrenador === null || $plataforma === null) {
+    sendResponse(false, 'Una respuesta Sí/No es inválida.', 400);
 }
 
-// Vincular parámetros y ejecutar
-$stmt->bind_param(
-    "ssssss",
-    $data['area_atencion'],
-    $data['experiencia'],
-    $data['puntualidad'],
-    $data['recomendacion'],
-    $data['entrenador'],
-    $comentarios
-);
-
-if ($stmt->execute()) {
-     log_insert("Encuesta insertada: " . json_encode($data));
-    log_insert("Prueba directa de qeu si jala", ["test" => 123]);
-    sendResponse(true, "Encuesta enviada con éxito");
-   
-} else {
-    // Registrar error internamente, no mostrar detalles al usuario
-    log_error("Error al insertar encuesta: " . $stmt->error);
-    sendResponse(false, "Ocurrió un error al enviar la encuesta");
+$comentarios = $data['comentarios'] ?? '';
+if (!is_string($comentarios)) {
+    sendResponse(false, 'El comentario debe ser texto.', 400);
+}
+$comentarios = trim($comentarios);
+if (preg_match_all('/./us', $comentarios, $commentCharacters) === false) {
+    sendResponse(false, 'El comentario contiene texto inválido.', 400);
+}
+if (count($commentCharacters[0]) > 500) {
+    sendResponse(false, 'El comentario no puede exceder 500 caracteres.', 400);
 }
 
-// Cerrar conexión
-$stmt->close();
-$conn->close();
+$conn = null;
+$stmt = null;
+try {
+    require __DIR__ . '/conn.php';
+    $stmt = $conn->prepare(
+        'INSERT INTO pw_encuesta_de_satisfaccion
+         (p1_area_atencion, p2_experiencia, p3_puntualidad, p4_recomendacion,
+          p5_entrenador, p6_plataforma, comentarios, fecha)
+         VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
+    );
+    $stmt->bind_param(
+        'ssiiiis',
+        $data['area_atencion'],
+        $data['experiencia'],
+        $puntualidad,
+        $recomendacion,
+        $entrenador,
+        $plataforma,
+        $comentarios
+    );
+    $stmt->execute();
+    $stmt->close();
+    $conn->close();
+    sendResponse(true, 'Encuesta enviada con éxito.', 201);
+} catch (Throwable $exception) {
+    if ($stmt instanceof mysqli_stmt) {
+        $stmt->close();
+    }
+    if ($conn instanceof mysqli) {
+        $conn->close();
+    }
+    log_error('Survey submission failed: ' . $exception->getMessage());
+    sendResponse(false, 'Ocurrió un error al enviar la encuesta.', 500);
+}

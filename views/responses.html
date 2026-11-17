@@ -7,24 +7,34 @@
     <title>Encuesta de Satisfacción - Visualización</title>
     <link rel="stylesheet" href="../css/admin.css">
 
-    <!-- Librerías de DataTables -->
-    <link rel="stylesheet" href="../librerias/datatables.css">
     <link rel="stylesheet" href="../librerias/datatables.min.css">
 
-    <!-- Librerías de DataTables Buttons -->
-    <script src="../librerias/datatables.js"></script>
     <script src="../librerias/datatables.min.js"></script>
 </head>
 
 <body>
     <main>
         <h1>Encuesta de Satisfacción - Visualización de Respuestas</h1>
+        <form id="admin-access" class="admin-access">
+            <label for="admin-token">Token de acceso administrativo</label>
+            <input id="admin-token" type="password" autocomplete="current-password">
+            <button type="submit">Conectar</button>
+            <button type="button" id="clear-access">Cerrar acceso</button>
+        </form>
         <div class="home-button-container">
-            <button id="todas" class="btn-todas">Todas las áreas</button>
-            <button id="nutri" class="btn-nutri">Nutricion</button>
-            <button id="fisica" class="btn-fisica">Fisica</button>
-            <button id="medica" class="btn-medica">Medicina</button>
+            <button id="todas" type="button" class="btn-todas">Todas las áreas</button>
+            <button id="nutri" type="button" class="btn-nutri">Nutrición</button>
+            <button id="fisica" type="button" class="btn-fisica">Física</button>
+            <button id="medica" type="button" class="btn-medica">Medicina</button>
+            <label for="experiencia-filter">Experiencia</label>
+            <select id="experiencia-filter">
+                <option value="">Todas</option>
+                <option value="satisfecho">Satisfecho</option>
+                <option value="normal">Normal</option>
+                <option value="insatisfecho">Insatisfecho</option>
+            </select>
         </div>
+        <div id="resultados" aria-live="polite" aria-busy="false"></div>
     </main>
     
     <script src="../js/responses.js"></script>
